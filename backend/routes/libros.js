@@ -44,10 +44,14 @@ router.get("/", async (req, res) => {
       params.push(term, term, term, term);
     }
 
-    if (genero) {
+    if (genero && String(genero).trim() !== "" && !Number.isNaN(Number(genero))) {
+      query += ` AND g.CODIGO_GEN = ?`;
+      params.push(Number(genero));
+    }
+    /*if (genero) {
       query += ` AND g.CODIGO_GEN = ?`;
       params.push(genero);
-    }
+    }*/
 
     query += `
       GROUP BY l.CODIGO_LIB
