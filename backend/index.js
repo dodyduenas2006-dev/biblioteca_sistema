@@ -16,7 +16,7 @@ app.use(express.json()); // Permite recibir y entender JSON en las peticiones PO
 
 // Importar rutas del sistema de venta y recomendación de libros
 
-//const usuariosRoutes = require("./routes/usuarios");
+const usuariosRoutes = require("./routes/usuarios");
 // const librosRoutes = require("./routes/libros");
 // const generosRoutes = require("./routes/generos");
 // const autoresRoutes = require("./routes/autores");
@@ -29,7 +29,7 @@ app.use(express.json()); // Permite recibir y entender JSON en las peticiones PO
 
 // Registrar rutas en la aplicación (sin middleware de verificación de token)
 
-//app.use("/api/usuarios", usuariosRoutes);
+app.use("/api/usuarios", usuariosRoutes);
 // app.use("/api/libros", librosRoutes);
 // app.use("/api/generos", generosRoutes);
 // app.use("/api/autores", autoresRoutes);

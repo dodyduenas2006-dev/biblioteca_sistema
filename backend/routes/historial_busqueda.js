@@ -1,0 +1,1 @@
+// routes/historial_busqueda.js
