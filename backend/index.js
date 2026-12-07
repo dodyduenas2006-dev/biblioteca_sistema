@@ -27,7 +27,7 @@ const usuariosRoutes = require("./routes/usuarios");
 // const interaccionesRoutes = require("./routes/interacciones");
 // const recomendacionesRoutes = require("./routes/recomendaciones");
 
-// Registrar rutas en la aplicación (sin middleware de verificación de token)
+// Registrar rutas en la aplicación 
 
 app.use("/api/usuarios", usuariosRoutes);
 // app.use("/api/libros", librosRoutes);
