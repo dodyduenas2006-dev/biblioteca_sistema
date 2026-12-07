@@ -2,8 +2,8 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./components/Layout";
 import Login from "./pages/Login";
 import AdminPanel from "./pages/AdminPanel";
+import Explorar from "./pages/Explorar";
 import Catalogo from "./pages/Catalogo";
-import Libros from "./pages/Libros";
 import DetalleLibro from "./pages/DetalleLibro";
 import Calificaciones from "./pages/Calificaciones";
 import ListaDeseados from "./pages/ListaDeseados";
@@ -18,8 +18,8 @@ export default function App() {
 
         <Route path="/" element={<Layout />}>
           <Route index element={<Navigate to="/catalogo" replace />} />
-          <Route path="catalogo" element={<Catalogo />} />
-          <Route path="libros" element={<Libros />} />
+          <Route path="catalogo" element={<Explorar />} />
+          <Route path="libros" element={<Catalogo />} />
           <Route path="libros/:id" element={<DetalleLibro />} />
           <Route path="calificaciones" element={<Calificaciones />} />
           <Route path="lista-deseados" element={<ListaDeseados />} />
