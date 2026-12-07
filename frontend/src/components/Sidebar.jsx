@@ -1,5 +1,6 @@
 // src/components/Sidebar.jsx
-import { NavLink } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import {
   Compass,
   BookOpen,
@@ -7,7 +8,7 @@ import {
   Bookmark,
   ShoppingBag,
   Users,
-  Sparkles,
+  ShieldCheck,
 } from "lucide-react";
 
 const itemsMenu = [
@@ -16,100 +17,173 @@ const itemsMenu = [
     label: "Explorar",
     icon: Compass,
     seccion: "Murciélago",
+    roles: ["Invitado", "Lector", "Empleado", "Administrador"],
   },
   {
     to: "/libros",
     label: "Libros",
     icon: BookOpen,
     seccion: "Catálogo",
+    roles: ["Invitado", "Lector", "Empleado", "Administrador"],
   },
   {
     to: "/calificaciones",
     label: "Calificaciones",
     icon: Star,
     seccion: "Recomendación",
+    roles: ["Invitado", "Lector", "Empleado", "Administrador"],
   },
   {
     to: "/lista-deseados",
     label: "Lista de deseados",
     icon: Bookmark,
     seccion: "Recomendación",
+    roles: ["Lector", "Empleado", "Administrador"],
   },
   {
     to: "/pedidos",
     label: "Pedidos",
     icon: ShoppingBag,
     seccion: "Tienda",
+    roles: ["Invitado", "Lector", "Empleado", "Administrador"],
+  },
+  {
+    to: "/admin",
+    label: "Panel Admin",
+    icon: ShieldCheck,
+    seccion: "Administración",
+    roles: ["Administrador", "Empleado"],
   },
   {
     to: "/usuarios",
     label: "Usuarios",
     icon: Users,
     seccion: "Sistema",
+    roles: ["Administrador"],
   },
 ];
 
+function leerEstadoSesion() {
+  if (localStorage.getItem("modo_murcielago") === "invitado") {
+    return { rol: "Invitado", nombre: "Invitado" };
+  }
+
+  const raw = localStorage.getItem("usuario_murcielago");
+  if (!raw) {
+    return { rol: "Invitado", nombre: "Invitado" };
+  }
+
+  try {
+    const usuario = JSON.parse(raw);
+    const rol = usuario.ROL_USU || "Lector";
+    const nombre =
+      [usuario.NOMBRE_USU, usuario.APELLIDO_USU]
+        .filter(Boolean)
+        .join(" ")
+        .trim() ||
+      usuario.USERNAME_USU ||
+      usuario.EMAIL_USU ||
+      "Usuario";
+
+    return { rol, nombre };
+  } catch {
+    return { rol: "Invitado", nombre: "Invitado" };
+  }
+}
+
 export default function Sidebar() {
-  const secciones = [...new Set(itemsMenu.map((item) => item.seccion))];
+  const location = useLocation();
+  const [sesion, setSesion] = useState(leerEstadoSesion);
+
+  useEffect(() => {
+    const actualizar = () => setSesion(leerEstadoSesion());
+    actualizar();
+    window.addEventListener("sesion-actualizada", actualizar);
+    window.addEventListener("storage", actualizar);
+    return () => {
+      window.removeEventListener("sesion-actualizada", actualizar);
+      window.removeEventListener("storage", actualizar);
+    };
+  }, [location.pathname]);
+
+  const itemsPermitidos = itemsMenu.filter((item) =>
+    item.roles.includes(sesion.rol),
+  );
+  const secciones = [...new Set(itemsPermitidos.map((item) => item.seccion))];
 
   return (
     <aside
-      className="d-flex flex-column flex-shrink-0"
+      className="d-flex flex-column flex-shrink-0 align-self-stretch"
       style={{
-        width: "250px",
-        minHeight: "100vh",
+        width: "clamp(210px, 20vw, 270px)",
         backgroundColor: "#242424",
         color: "#F2F0EA",
-        borderRight: "1px solid #333333",
+        border: "1px solid #303030",
+        borderRadius: "14px",
       }}
     >
-      {/* Cabecera de marca */}
       <div
-        className="px-4 py-4"
-        style={{ borderBottom: "1px solid #333333" }}
+        className="px-4 pt-4 pb-3"
+        style={{ borderBottom: "1px solid #2F2F2F" }}
       >
-        <div className="d-flex align-items-center gap-2 mb-1">
-          <Sparkles size={18} style={{ color: "#E85D4A" }} />
-          <span
-            className="fw-bold tracking-wider"
-            style={{ color: "#E85D4A", letterSpacing: "0.08em", fontSize: "0.95rem" }}
-          >
-            MURCIÉLAGO
-          </span>
+        <div
+          className="fw-bold text-uppercase"
+          style={{
+            color: "#E85D4A",
+            fontSize: "1.15rem",
+            letterSpacing: "0.08em",
+            lineHeight: 1.1,
+          }}
+        >
+          MURCIÉLAGO
         </div>
-        <div style={{ color: "#8C8C8C", fontSize: "0.75rem" }}>
-          Librería y Recomendaciones
+        <div
+          className="text-uppercase mt-1"
+          style={{
+            color: "#8C8C8C",
+            fontSize: "0.65rem",
+            letterSpacing: "0.08em",
+          }}
+        >
+          VENTA Y RECOMENDACIONES
         </div>
       </div>
 
-      {/* Navegación estática por secciones */}
-      <nav className="flex-grow-1 px-3 py-3 overflow-auto">
+      <nav className="flex-grow-1 px-3 py-3">
         {secciones.map((seccion) => (
-          <div key={seccion} className="mb-4">
+          <div key={seccion} className="mb-3">
             <div
               className="px-2 mb-2 text-uppercase fw-semibold"
-              style={{ color: "#8C8C8C", fontSize: "0.7rem", letterSpacing: "0.06em" }}
+              style={{
+                color: "#8C8C8C",
+                fontSize: "0.65rem",
+                letterSpacing: "0.08em",
+              }}
             >
               {seccion}
             </div>
 
             <ul className="nav flex-column gap-1">
-              {itemsMenu
+              {itemsPermitidos
                 .filter((item) => item.seccion === seccion)
                 .map(({ to, label, icon: Icon }) => (
                   <li className="nav-item" key={to}>
                     <NavLink
                       to={to}
-                      className="nav-link d-flex align-items-center gap-2 px-3 py-2 rounded text-decoration-none"
+                      className="nav-link d-flex align-items-center gap-2 px-3 py-2 text-decoration-none"
                       style={({ isActive }) => ({
-                        backgroundColor: isActive ? "#E85D4A" : "transparent",
-                        color: isActive ? "#F2F0EA" : "#8C8C8C",
+                        borderRadius: "8px",
+                        backgroundColor: isActive
+                          ? "rgba(232, 93, 74, 0.16)"
+                          : "transparent",
+                        color: isActive ? "#E85D4A" : "#8C8C8C",
                         fontWeight: isActive ? 600 : 500,
+                        fontSize: "0.9rem",
                         transition: "all 0.15s ease",
                       })}
                     >
                       <Icon size={17} />
-                      <span>{label}</span>
+                      <span className="text-truncate">{label}</span>
                     </NavLink>
                   </li>
                 ))}
@@ -118,12 +192,18 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      {/* Pie de barra lateral */}
       <div
         className="px-4 py-3"
-        style={{ borderTop: "1px solid #333333", color: "#8C8C8C", fontSize: "0.75rem" }}
+        style={{
+          borderTop: "1px solid #2F2F2F",
+          color: "#8C8C8C",
+          fontSize: "0.72rem",
+        }}
       >
-        Modo ágil · Sin validación de token
+        <div className="text-truncate" style={{ color: "#F2F0EA" }}>
+          {sesion.nombre}
+        </div>
+        <div className="mt-1">Perfil: {sesion.rol} · Sin token</div>
       </div>
     </aside>
   );

@@ -1,17 +1,25 @@
-// src/App.jsx
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./components/Layout";
 import Login from "./pages/Login";
+import AdminPanel from "./pages/AdminPanel";
 
 function ModuloPendiente({ titulo }) {
   return (
-    <div className="card border-0 shadow-sm">
-      <div className="card-body p-4">
-        <h5 className="fw-bold mb-1">{titulo}</h5>
-        <p className="text-muted small mb-0">
-          Modulo para conectar vista y formularios con la API de libreria.
-        </p>
-      </div>
+    <div
+      className="h-100 p-4"
+      style={{
+        backgroundColor: "#242424",
+        color: "#F2F0EA",
+        border: "1px solid #303030",
+        borderRadius: "14px",
+      }}
+    >
+      <h5 className="fw-bold mb-1" style={{ color: "#F2F0EA" }}>
+        {titulo}
+      </h5>
+      <p className="small mb-0" style={{ color: "#8C8C8C" }}>
+        Módulo listo para conectar vista y formularios con la API de librería.
+      </p>
     </div>
   );
 }
@@ -22,38 +30,33 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
 
-        <Route element={<Layout />}>
-          <Route path="/" element={<Navigate to="/catalogo" replace />} />
-
+        <Route path="/" element={<Layout />}>
+          <Route index element={<Navigate to="/catalogo" replace />} />
           <Route
-            path="/catalogo"
+            path="catalogo"
             element={<ModuloPendiente titulo="Catálogo y Recomendaciones" />}
           />
-
           <Route
-            path="/libros"
+            path="libros"
             element={<ModuloPendiente titulo="Gestión de Libros" />}
           />
-
           <Route
-            path="/calificaciones"
-            element={<ModuloPendiente titulo="Calificaciones y Reseñas" />}
+            path="calificaciones"
+            element={<ModuloPendiente titulo="Calificaciones" />}
           />
-
           <Route
-            path="/lista-deseados"
-            element={<ModuloPendiente titulo="Lista de Deseados" />}
+            path="lista-deseados"
+            element={<ModuloPendiente titulo="Lista de deseados" />}
           />
-
           <Route
-            path="/pedidos"
-            element={<ModuloPendiente titulo="Pedidos y Compras" />}
+            path="pedidos"
+            element={<ModuloPendiente titulo="Pedidos" />}
           />
-
           <Route
-            path="/usuarios"
+            path="usuarios"
             element={<ModuloPendiente titulo="Usuarios" />}
           />
+          <Route path="admin" element={<AdminPanel />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/catalogo" replace />} />
