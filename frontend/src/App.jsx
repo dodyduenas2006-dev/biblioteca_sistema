@@ -2,27 +2,13 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./components/Layout";
 import Login from "./pages/Login";
 import AdminPanel from "./pages/AdminPanel";
-
-function ModuloPendiente({ titulo }) {
-  return (
-    <div
-      className="h-100 p-4"
-      style={{
-        backgroundColor: "#242424",
-        color: "#F2F0EA",
-        border: "1px solid #303030",
-        borderRadius: "14px",
-      }}
-    >
-      <h5 className="fw-bold mb-1" style={{ color: "#F2F0EA" }}>
-        {titulo}
-      </h5>
-      <p className="small mb-0" style={{ color: "#8C8C8C" }}>
-        Módulo listo para conectar vista y formularios con la API de librería.
-      </p>
-    </div>
-  );
-}
+import Catalogo from "./pages/Catalogo";
+import Libros from "./pages/Libros";
+import DetalleLibro from "./pages/DetalleLibro";
+import Calificaciones from "./pages/Calificaciones";
+import ListaDeseados from "./pages/ListaDeseados";
+import Pedidos from "./pages/Pedidos";
+import Usuarios from "./pages/Usuarios";
 
 export default function App() {
   return (
@@ -32,30 +18,13 @@ export default function App() {
 
         <Route path="/" element={<Layout />}>
           <Route index element={<Navigate to="/catalogo" replace />} />
-          <Route
-            path="catalogo"
-            element={<ModuloPendiente titulo="Catálogo y Recomendaciones" />}
-          />
-          <Route
-            path="libros"
-            element={<ModuloPendiente titulo="Gestión de Libros" />}
-          />
-          <Route
-            path="calificaciones"
-            element={<ModuloPendiente titulo="Calificaciones" />}
-          />
-          <Route
-            path="lista-deseados"
-            element={<ModuloPendiente titulo="Lista de deseados" />}
-          />
-          <Route
-            path="pedidos"
-            element={<ModuloPendiente titulo="Pedidos" />}
-          />
-          <Route
-            path="usuarios"
-            element={<ModuloPendiente titulo="Usuarios" />}
-          />
+          <Route path="catalogo" element={<Catalogo />} />
+          <Route path="libros" element={<Libros />} />
+          <Route path="libros/:id" element={<DetalleLibro />} />
+          <Route path="calificaciones" element={<Calificaciones />} />
+          <Route path="lista-deseados" element={<ListaDeseados />} />
+          <Route path="pedidos" element={<Pedidos />} />
+          <Route path="usuarios" element={<Usuarios />} />
           <Route path="admin" element={<AdminPanel />} />
         </Route>
 
