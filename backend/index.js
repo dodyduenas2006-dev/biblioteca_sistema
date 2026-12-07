@@ -17,28 +17,28 @@ app.use(express.json()); // Permite recibir y entender JSON en las peticiones PO
 // Importar rutas del sistema de venta y recomendación de libros
 
 const usuariosRoutes = require("./routes/usuarios");
-// const librosRoutes = require("./routes/libros");
-// const generosRoutes = require("./routes/generos");
-// const autoresRoutes = require("./routes/autores");
-// const pedidosRoutes = require("./routes/pedidos");
-// const calificacionesRoutes = require("./routes/calificaciones");
-// const listaDeseadosRoutes = require("./routes/lista_deseados");
-// const historialBusquedaRoutes = require("./routes/historial_busqueda");
-// const interaccionesRoutes = require("./routes/interacciones");
-// const recomendacionesRoutes = require("./routes/recomendaciones");
+const librosRoutes = require("./routes/libros");
+const generosRoutes = require("./routes/generos");
+const autoresRoutes = require("./routes/autores");
+const pedidosRoutes = require("./routes/pedidos");
+const calificacionesRoutes = require("./routes/calificaciones");
+const listaDeseadosRoutes = require("./routes/lista_deseados");
+const historialBusquedaRoutes = require("./routes/historial_busqueda");
+const interaccionesRoutes = require("./routes/interacciones_usuario");
+const recomendacionesRoutes = require("./routes/recomendaciones_generadas");
 
-// Registrar rutas en la aplicación (sin middleware de verificación de token)
+// Registrar rutas en la aplicación 
 
 app.use("/api/usuarios", usuariosRoutes);
-// app.use("/api/libros", librosRoutes);
-// app.use("/api/generos", generosRoutes);
-// app.use("/api/autores", autoresRoutes);
-// app.use("/api/pedidos", pedidosRoutes);
-// app.use("/api/calificaciones", calificacionesRoutes);
-// app.use("/api/lista-deseados", listaDeseadosRoutes);
-// app.use("/api/historial-busqueda", historialBusquedaRoutes);
-// app.use("/api/interacciones", interaccionesRoutes);
-// app.use("/api/recomendaciones", recomendacionesRoutes);
+app.use("/api/libros", librosRoutes);
+app.use("/api/generos", generosRoutes);
+app.use("/api/autores", autoresRoutes);
+app.use("/api/pedidos", pedidosRoutes);
+app.use("/api/calificaciones", calificacionesRoutes);
+app.use("/api/lista-deseados", listaDeseadosRoutes);
+app.use("/api/historial-busqueda", historialBusquedaRoutes);
+app.use("/api/interacciones", interaccionesRoutes);
+app.use("/api/recomendaciones", recomendacionesRoutes);
 
 // Ruta de prueba general
 app.get("/", (req, res) => {
