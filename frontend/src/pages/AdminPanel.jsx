@@ -1,3 +1,4 @@
+// frontend/src/pages/AdminPanel.jsx
 import { useEffect, useState } from "react";
 import { BookOpen, UserPlus, Tags } from "lucide-react";
 import api from "../api/axios";

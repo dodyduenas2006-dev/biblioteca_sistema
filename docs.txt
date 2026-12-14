@@ -1,0 +1,73 @@
+Estructura de los archivos
+
+biblioteca_sistema/
+├── backend/
+│   ├── node_modules/
+│   ├── routes/
+│   │   ├── autores.js
+│   │   ├── calificaciones.js
+│   │   ├── detalle_pedido.js
+│   │   ├── generos.js
+│   │   ├── historial_busqueda.js
+│   │   ├── interacciones_usuario.js
+│   │   ├── libro_autores.js
+│   │   ├── libro_generos.js
+│   │   ├── libros.js
+│   │   ├── lista_deseados.js
+│   │   ├── pedidos.js
+│   │   ├── recomendaciones_generadas.js
+│   │   └── usuarios.js
+│   │
+│   ├── src/
+│   │   └── db.js
+│   │
+│   ├── .env
+│   ├── .env.example
+│   ├── index.js
+│   ├── package-lock.json
+│   └── package.json
+│
+├── base de datos/
+│   └── 01_Estructura.sql
+│
+├── frontend/
+│   ├── node_modules/
+│   ├── public/
+│   ├── src/
+│   │   ├── api/
+│   │   │   └── axios.js
+│   │   ├── assets/
+│   │   ├── components/
+│   │   │   ├── Layout.jsx
+│   │   │   ├── LibroCard.jsx
+│   │   │   ├── Paginacion.jsx
+│   │   │   └── Sidebar.jsx
+│   │   │
+│   │   ├── pages/
+│   │   │   ├── AdminPanel.jsx
+│   │   │   ├── Calificaciones.jsx
+│   │   │   ├── Catalogo.jsx
+│   │   │   ├── DetalleLibro.jsx
+│   │   │   ├── Explorar.jsx
+│   │   │   ├── Libros.jsx
+│   │   │   ├── ListaDeseados.jsx
+│   │   │   ├── Login.jsx
+│   │   │   ├── Pedidos.jsx
+│   │   │   └── Usuarios.jsx
+│   │   │
+│   │   ├── App.css
+│   │   ├── App.jsx
+│   │   ├── index.css
+│   │   └── main.jsx
+│   │
+│   ├── .gitignore
+│   ├── .oxlintrc.json
+│   ├── index.html
+│   ├── package-lock.json
+│   ├── package.json
+│   ├── README.md
+│   └── vite.config.js
+│
+├── .gitattributes
+├── .gitignore
+└── docs.txt

@@ -1,3 +1,5 @@
+// src/components/LibroCard.jsx
+
 export default function LibroCard({
   libro,
   puntaje,
