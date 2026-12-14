@@ -68,6 +68,26 @@ biblioteca_sistema/
 │   ├── README.md
 │   └── vite.config.js
 │
+├── mineria_datos/
+│   ├── notebooks/
+│   │   └── prueba_mineria.ipynb
+│   ├── reportes/
+│   │   ├── auditoria_respaldo.json
+│   │   └── prueba_demo.md
+│   ├── tests/
+│   │   └── test_mineria.py
+│   ├── .env
+│   ├── .env.example
+│   ├── .gitignore
+│   ├── asociacion.py
+│   ├── clasificacion.py
+│   ├── datos.py
+│   ├── demo.py
+│   ├── ejecutar.py
+│   ├── README.md
+│   └── requirements.txt
+│
 ├── .gitattributes
 ├── .gitignore
+├── ca.pem
 └── docs.txt

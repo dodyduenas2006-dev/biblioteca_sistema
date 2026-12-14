@@ -1,4 +1,4 @@
-// routes/autores.js
+// backend/routes/autores.js
 const express = require("express");
 const router = express.Router();
 const db = require("../src/db");

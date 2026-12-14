@@ -1,4 +1,4 @@
-// routes/libro_generos.js
+// backend/routes/libro_generos.js
 const express = require("express");
 const router = express.Router();
 const db = require("../src/db");

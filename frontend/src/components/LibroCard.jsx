@@ -1,4 +1,4 @@
-// src/components/LibroCard.jsx
+// frontend/src/components/LibroCard.jsx
 
 export default function LibroCard({
   libro,

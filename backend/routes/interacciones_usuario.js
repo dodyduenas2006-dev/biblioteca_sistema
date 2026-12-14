@@ -1,4 +1,4 @@
-// routes/interacciones_usuario.js
+// backend/routes/interacciones_usuario.js
 const express = require("express");
 const router = express.Router();
 const db = require("../src/db");

@@ -1,4 +1,4 @@
-// src/components/Paginacion.jsx
+// frontend/src/components/Paginacion.jsx
 
 export default function Paginacion({
   paginaActual,

@@ -21,18 +21,44 @@ CONSULTAS = {
 def extraer_mysql():
     from dotenv import load_dotenv
     from sqlalchemy import create_engine, URL, text
-    load_dotenv(Path(__file__).resolve().parent / '.env')
+    base_dir = Path(__file__).resolve().parent
+    load_dotenv(base_dir / '.env', override=True)
     claves = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'DB_PORT', 'DB_SSL_CA']
     faltantes = [c for c in claves if not os.getenv(c)]
     if faltantes:
         raise ValueError('Completa .env: ' + ', '.join(faltantes))
-    ca = Path(os.environ['DB_SSL_CA']).expanduser()
+
+    ca_raw = os.environ['DB_SSL_CA'].strip().strip('"').strip("'")
+    ca = Path(ca_raw).expanduser()
     if not ca.is_absolute():
-        ca = Path(__file__).resolve().parent / ca
+        ca = (base_dir / ca).resolve()
     if not ca.is_file():
-        raise ValueError('No se encontró el certificado CA de Aiven indicado en DB_SSL_CA.')
-    url = URL.create('mysql+pymysql', username=os.environ['DB_USER'], password=os.environ['DB_PASSWORD'], host=os.environ['DB_HOST'], port=int(os.environ['DB_PORT']), database=os.environ['DB_NAME'])
-    engine = create_engine(url, pool_pre_ping=True, connect_args={'ssl_ca': str(ca), 'ssl_verify_cert': True, 'ssl_verify_identity': True, 'connect_timeout': 10, 'read_timeout': 60})
+        # Respaldo automático si existe ca.pem en la raíz del proyecto
+        ca_raiz = (base_dir.parent / 'ca.pem').resolve()
+        if ca_raiz.is_file():
+            ca = ca_raiz
+        else:
+            raise ValueError('No se encontró el certificado CA de Aiven indicado en DB_SSL_CA.')
+
+    url = URL.create(
+        'mysql+pymysql',
+        username=os.environ['DB_USER'].strip(),
+        password=os.environ['DB_PASSWORD'].strip(),
+        host=os.environ['DB_HOST'].strip(),
+        port=int(os.environ['DB_PORT'].strip()),
+        database=os.environ['DB_NAME'].strip(),
+    )
+    engine = create_engine(
+        url,
+        pool_pre_ping=True,
+        connect_args={
+            'ssl_ca': str(ca),
+            'ssl_verify_cert': True,
+            'ssl_verify_identity': True,
+            'connect_timeout': 10,
+            'read_timeout': 60,
+        },
+    )
     try:
         with engine.connect() as con:
             con.exec_driver_sql('START TRANSACTION READ ONLY')
@@ -53,19 +79,32 @@ def limpiar(datos):
             df['fecha'] = pd.to_datetime(df['fecha'], errors='coerce')
             d[k] = df.dropna(subset=['fecha']).copy()
     usuarios, libros = set(d['usuarios'].usuario), set(d['libros'].libro)
-    # Los pedidos de otros roles no se utilizan en el módulo analítico.
     for k in ['pedidos', 'interacciones', 'busquedas', 'deseados', 'calificaciones']:
         d[k] = d[k][d[k].usuario.isin(usuarios)].copy()
     for k in ['detalles', 'interacciones', 'deseados', 'calificaciones', 'generos', 'autores']:
         d[k] = d[k][d[k].libro.isin(libros)].copy()
-    d['detalles'] = d['detalles'][d['detalles'].pedido.isin(d['pedidos'].pedido) & (pd.to_numeric(d['detalles'].cantidad, errors='coerce') > 0)].copy()
-    d['calificaciones'] = d['calificaciones'][pd.to_numeric(d['calificaciones'].puntuacion, errors='coerce').between(1, 5)].copy()
-    d['interacciones']['duracion'] = pd.to_numeric(d['interacciones'].duracion, errors='coerce').fillna(0).clip(lower=0)
+    d['detalles'] = d['detalles'][
+        d['detalles'].pedido.isin(d['pedidos'].pedido)
+        & (pd.to_numeric(d['detalles'].cantidad, errors='coerce') > 0)
+    ].copy()
+    d['calificaciones'] = d['calificaciones'][
+        pd.to_numeric(d['calificaciones'].puntuacion, errors='coerce').between(1, 5)
+    ].copy()
+    d['interacciones']['duracion'] = (
+        pd.to_numeric(d['interacciones'].duracion, errors='coerce').fillna(0).clip(lower=0)
+    )
     for k in ['generos', 'autores']:
         d[k] = d[k].drop_duplicates()
-    analiticas = ['pedidos','detalles','interacciones','busquedas','deseados','calificaciones']
+    analiticas = ['pedidos', 'detalles', 'interacciones', 'busquedas', 'deseados', 'calificaciones']
     volumen = sum(len(d[k]) for k in analiticas)
-    auditoria = {'filas_extraidas': originales, 'filas_limpias': {k: len(v) for k,v in d.items()}, 'filas_excluidas': {k: originales[k]-len(v) for k,v in d.items()}, 'volumen_analitico': volumen, 'umbral_1000_alcanzado': volumen >= 1000, 'nota': 'Las exclusiones pueden incluir otros roles, fechas inválidas o referencias fuera de la población; el volumen no garantiza diversidad ni calidad.'}
+    auditoria = {
+        'filas_extraidas': originales,
+        'filas_limpias': {k: len(v) for k, v in d.items()},
+        'filas_excluidas': {k: originales[k] - len(v) for k, v in d.items()},
+        'volumen_analitico': volumen,
+        'umbral_1000_alcanzado': volumen >= 1000,
+        'nota': 'Las exclusiones pueden incluir otros roles, fechas inválidas o referencias fuera de la población; el volumen no garantiza diversidad ni calidad.',
+    }
     return d, auditoria
 
 

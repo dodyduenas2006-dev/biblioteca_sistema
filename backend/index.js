@@ -29,6 +29,7 @@ const listaDeseadosRoutes = require("./routes/lista_deseados");
 const historialBusquedaRoutes = require("./routes/historial_busqueda");
 const interaccionesRoutes = require("./routes/interacciones_usuario");
 const recomendacionesRoutes = require("./routes/recomendaciones_generadas");
+const analiticaRoutes = require("./routes/analitica");
 
 // Registrar rutas en la aplicación
 app.use("/api/usuarios", usuariosRoutes);
@@ -44,6 +45,7 @@ app.use("/api/lista-deseados", listaDeseadosRoutes);
 app.use("/api/historial-busqueda", historialBusquedaRoutes);
 app.use("/api/interacciones", interaccionesRoutes);
 app.use("/api/recomendaciones", recomendacionesRoutes);
+app.use("/api/analitica", analiticaRoutes);
 
 // Ruta de prueba general
 app.get("/", (req, res) => {

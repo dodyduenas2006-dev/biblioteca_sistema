@@ -1,4 +1,4 @@
-// src/components/Sidebar.jsx
+// frontend/src/components/Sidebar.jsx
 import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
@@ -9,6 +9,7 @@ import {
   ShoppingBag,
   Users,
   ShieldCheck,
+  BarChart3,
 } from "lucide-react";
 
 const itemsMenu = [
@@ -51,6 +52,13 @@ const itemsMenu = [
     to: "/admin",
     label: "Panel Admin",
     icon: ShieldCheck,
+    seccion: "Administración",
+    roles: ["Administrador", "Empleado"],
+  },
+  {
+    to: "/dashboard",
+    label: "Dashboard Analítico",
+    icon: BarChart3,
     seccion: "Administración",
     roles: ["Administrador", "Empleado"],
   },
@@ -107,7 +115,7 @@ export default function Sidebar() {
   }, [location.pathname]);
 
   const itemsPermitidos = itemsMenu.filter((item) =>
-    item.roles.includes(sesion.rol),
+    item.roles.includes(sesion.rol)
   );
   const secciones = [...new Set(itemsPermitidos.map((item) => item.seccion))];
 

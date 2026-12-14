@@ -1,4 +1,4 @@
-// routes/detalle_pedido.js
+// backend/routes/detalle_pedido.js
 const express = require("express");
 const router = express.Router();
 const db = require("../src/db");

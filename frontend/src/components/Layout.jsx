@@ -1,4 +1,4 @@
-// src/components/Layout.jsx
+// frontend/src/components/Layout.jsx
 import { useEffect, useState } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { LogOut, LogIn } from "lucide-react";

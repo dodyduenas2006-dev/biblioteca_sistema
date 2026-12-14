@@ -1,4 +1,4 @@
-// routes/historial_busqueda.js
+// backend/routes/historial_busqueda.js
 const express = require("express");
 const router = express.Router();
 const db = require("../src/db");

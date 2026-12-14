@@ -1,4 +1,4 @@
-// routes/libro_autores.js
+// backend/routes/libro_autores.js
 const express = require("express");
 const router = express.Router();
 const db = require("../src/db");

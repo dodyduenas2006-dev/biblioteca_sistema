@@ -1,7 +1,9 @@
+// frontend/src/App.jsx
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./components/Layout";
 import Login from "./pages/Login";
 import AdminPanel from "./pages/AdminPanel";
+import DashboardAnalitico from "./pages/DashboardAnalitico";
 import Explorar from "./pages/Explorar";
 import Catalogo from "./pages/Catalogo";
 import DetalleLibro from "./pages/DetalleLibro";
@@ -26,6 +28,7 @@ export default function App() {
           <Route path="pedidos" element={<Pedidos />} />
           <Route path="usuarios" element={<Usuarios />} />
           <Route path="admin" element={<AdminPanel />} />
+          <Route path="dashboard" element={<DashboardAnalitico />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/catalogo" replace />} />

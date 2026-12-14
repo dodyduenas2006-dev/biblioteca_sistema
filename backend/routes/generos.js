@@ -1,4 +1,4 @@
-// routes/generos.js
+// backend/routes/generos.js
 const express = require("express");
 const router = express.Router();
 const db = require("../src/db");
