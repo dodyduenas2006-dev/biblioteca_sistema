@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+*.pem
+*.crt
+*.key
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+resultados/
+*.sql
+*.joblib
