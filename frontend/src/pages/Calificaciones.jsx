@@ -1,3 +1,4 @@
+// frontend/src/pages/Calificaciones.jsx
 import { useEffect, useState } from "react";
 import api from "../api/axios";
 import Paginacion from "../components/Paginacion";

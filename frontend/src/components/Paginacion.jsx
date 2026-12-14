@@ -1,3 +1,5 @@
+// src/components/Paginacion.jsx
+
 export default function Paginacion({
   paginaActual,
   totalPaginas,
