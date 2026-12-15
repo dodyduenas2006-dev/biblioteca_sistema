@@ -4,10 +4,12 @@ import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import LibroCard from "../components/LibroCard";
 import Paginacion from "../components/Paginacion";
+import { leerCarritoUsuario, guardarCarritoUsuario } from "../utils/carrito";
 
 const POR_PAGINA = 6;
 
 function leerUsuario() {
+  if (localStorage.getItem("modo_murcielago") === "invitado") return null;
   try {
     return JSON.parse(localStorage.getItem("usuario_murcielago") || "null");
   } catch {
@@ -17,7 +19,7 @@ function leerUsuario() {
 
 export default function Catalogo() {
   const navigate = useNavigate();
-  const usuario = leerUsuario();
+  const [usuario, setUsuario] = useState(leerUsuario);
 
   const [libros, setLibros] = useState([]);
   const [generos, setGeneros] = useState([]);
@@ -29,7 +31,33 @@ export default function Catalogo() {
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
 
-  const cargarCatalogoYGeneros = async (termino = "", idGenero = "", listaGenerosActual = generos) => {
+  useEffect(() => {
+    const syncUsuario = () => setUsuario(leerUsuario());
+    window.addEventListener("sesion-actualizada", syncUsuario);
+    window.addEventListener("storage", syncUsuario);
+    return () => {
+      window.removeEventListener("sesion-actualizada", syncUsuario);
+      window.removeEventListener("storage", syncUsuario);
+    };
+  }, []);
+
+  const cargarGeneros = async () => {
+    try {
+      const { data } = await api.get("/generos");
+      const lista = Array.isArray(data) ? data : [];
+      setGeneros(lista);
+      return lista;
+    } catch {
+      return [];
+    }
+  };
+
+  const cargarLibros = async (
+    termino = "",
+    idGenero = "",
+    registrarHistorial = false,
+    listaGenerosRef = generos
+  ) => {
     setCargando(true);
     setError("");
     try {
@@ -37,22 +65,15 @@ export default function Catalogo() {
       if (termino.trim()) params.busqueda = termino.trim();
       if (idGenero) params.genero = idGenero;
 
-      const [resLibros, resGeneros] = await Promise.all([
-        api.get("/libros", { params }),
-        api.get("/generos"),
-      ]);
-
-      const listaLibros = Array.isArray(resLibros.data) ? resLibros.data : [];
-      const listaGeneros = Array.isArray(resGeneros.data) ? resGeneros.data : listaGenerosActual;
-
+      const { data } = await api.get("/libros", { params });
+      const listaLibros = Array.isArray(data) ? data : [];
       setLibros(listaLibros);
-      setGeneros(listaGeneros);
       setPaginaActual(1);
 
-      if (termino.trim() || idGenero) {
+      if (registrarHistorial && (termino.trim() || idGenero)) {
         const nombreGenero =
-          listaGeneros.find((g) => String(g.CODIGO_GEN) === String(idGenero))?.NOMBRE_GEN ||
-          null;
+          listaGenerosRef.find((g) => String(g.CODIGO_GEN) === String(idGenero))
+            ?.NOMBRE_GEN || null;
 
         await api.post("/historial-busqueda", {
           TERMINO_BUSQUEDA: termino.trim() || `Filtro género #${idGenero}`,
@@ -68,13 +89,13 @@ export default function Catalogo() {
     }
   };
 
-  const cargarRecomendaciones = async () => {
-    if (!usuario?.CODIGO_USU) {
+  const cargarRecomendaciones = async (idUsuario) => {
+    if (!idUsuario) {
       setRecomendaciones([]);
       return;
     }
     try {
-      const { data } = await api.get(`/recomendaciones/usuario/${usuario.CODIGO_USU}`, {
+      const { data } = await api.get(`/recomendaciones/usuario/${idUsuario}`, {
         params: { limite: 6 },
       });
       setRecomendaciones(Array.isArray(data) ? data : []);
@@ -84,9 +105,12 @@ export default function Catalogo() {
   };
 
   useEffect(() => {
-    cargarCatalogoYGeneros();
-    cargarRecomendaciones();
-  }, []);
+    (async () => {
+      const listaGen = await cargarGeneros();
+      await cargarLibros("", "", false, listaGen);
+      await cargarRecomendaciones(usuario?.CODIGO_USU);
+    })();
+  }, [usuario?.CODIGO_USU]);
 
   const totalPaginas = Math.max(1, Math.ceil(libros.length / POR_PAGINA));
   const inicio = (paginaActual - 1) * POR_PAGINA;
@@ -94,7 +118,13 @@ export default function Catalogo() {
 
   const handleBuscar = (e) => {
     e.preventDefault();
-    cargarCatalogoYGeneros(busqueda, generoSeleccionado);
+    cargarLibros(busqueda, generoSeleccionado, true, generos);
+  };
+
+  const handleLimpiarFiltros = () => {
+    setBusqueda("");
+    setGeneroSeleccionado("");
+    cargarLibros("", "", false, generos);
   };
 
   const registrarInteraccion = async (idLibro, tipoInteraccion) => {
@@ -114,11 +144,14 @@ export default function Catalogo() {
   const handleAgregarCarrito = async (libro) => {
     setMensaje("");
     setError("");
-    const actual = JSON.parse(localStorage.getItem("carrito_murcielago") || "[]");
+    const actual = leerCarritoUsuario();
     const idx = actual.findIndex((i) => i.FK_CODIGO_LIB === libro.CODIGO_LIB);
 
     if (idx >= 0) {
-      actual[idx].CANTIDAD_DP += 1;
+      actual[idx] = {
+        ...actual[idx],
+        CANTIDAD_DP: Number(actual[idx].CANTIDAD_DP || 1) + 1,
+      };
     } else {
       actual.push({
         FK_CODIGO_LIB: libro.CODIGO_LIB,
@@ -128,7 +161,7 @@ export default function Catalogo() {
       });
     }
 
-    localStorage.setItem("carrito_murcielago", JSON.stringify(actual));
+    guardarCarritoUsuario(actual);
     await registrarInteraccion(libro.CODIGO_LIB, "agregar_carrito");
     setMensaje(`"${libro.TITULO_LIB}" agregado al carrito.`);
   };
@@ -156,15 +189,31 @@ export default function Catalogo() {
     navigate(`/libros/${libro.CODIGO_LIB}`);
   };
 
+  const hayFiltrosActivos = Boolean(busqueda.trim() || generoSeleccionado);
+
   return (
     <div className="d-flex flex-column gap-4 text-start">
       {mensaje && (
-        <div className="alert py-2 px-3 small mb-0" style={{ backgroundColor: "#242424", border: "1px solid #444", color: "#F2F0EA" }}>
+        <div
+          className="alert py-2 px-3 small mb-0"
+          style={{
+            backgroundColor: "#242424",
+            border: "1px solid #444",
+            color: "#F2F0EA",
+          }}
+        >
           {mensaje}
         </div>
       )}
       {error && (
-        <div className="alert py-2 px-3 small mb-0" style={{ backgroundColor: "rgba(232,93,74,0.15)", border: "1px solid #E85D4A", color: "#F2F0EA" }}>
+        <div
+          className="alert py-2 px-3 small mb-0"
+          style={{
+            backgroundColor: "rgba(232,93,74,0.16)",
+            border: "1px solid #E85D4A",
+            color: "#F2F0EA",
+          }}
+        >
           {error}
         </div>
       )}
@@ -172,7 +221,11 @@ export default function Catalogo() {
       {recomendaciones.length > 0 && (
         <section
           className="p-4"
-          style={{ backgroundColor: "#242424", border: "1px solid #303030", borderRadius: "14px" }}
+          style={{
+            backgroundColor: "#242424",
+            border: "1px solid #303030",
+            borderRadius: "14px",
+          }}
         >
           <h5 className="fw-bold mb-3">Recomendados para ti</h5>
           <div className="row g-3">
@@ -183,7 +236,10 @@ export default function Catalogo() {
                   puntaje={rec.PUNTAJE_PREDICCION}
                   algoritmo={rec.ALGORITMO_USADO}
                   onVerDetalle={async (lib) => {
-                    await registrarInteraccion(lib.FK_CODIGO_LIB || lib.CODIGO_LIB, "clic_recomendacion");
+                    await registrarInteraccion(
+                      lib.FK_CODIGO_LIB || lib.CODIGO_LIB,
+                      "clic_recomendacion"
+                    );
                     navigate(`/libros/${lib.FK_CODIGO_LIB || lib.CODIGO_LIB}`);
                   }}
                   onAgregarCarrito={handleAgregarCarrito}
@@ -197,26 +253,37 @@ export default function Catalogo() {
 
       <section
         className="p-4"
-        style={{ backgroundColor: "#242424", border: "1px solid #303030", borderRadius: "14px" }}
+        style={{
+          backgroundColor: "#242424",
+          border: "1px solid #303030",
+          borderRadius: "14px",
+        }}
       >
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-          <h4 className="fw-bold mb-0">Catálogo de Libros</h4>
+          <div>
+            <h4 className="fw-bold mb-0">Catálogo de Libros</h4>
+            <span className="small" style={{ color: "#8C8C8C" }}>
+              {libros.length} libro(s) encontrado(s)
+            </span>
+          </div>
+
           <form onSubmit={handleBuscar} className="d-flex flex-wrap gap-2">
             <input
               type="text"
-              className="form-control form-control-sm"
-              style={{ backgroundColor: "#1C1C1C", borderColor: "#363636", color: "#F2F0EA", width: "210px" }}
+              className="form-control form-control-sm dark-input"
+              style={{ width: "210px" }}
               placeholder="Buscar título, autor o ISBN..."
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
             />
             <select
-              className="form-select form-select-sm"
-              style={{ backgroundColor: "#1C1C1C", borderColor: "#363636", color: "#F2F0EA", width: "170px" }}
+              className="form-select form-select-sm dark-input"
+              style={{ width: "175px" }}
               value={generoSeleccionado}
               onChange={(e) => {
-                setGeneroSeleccionado(e.target.value);
-                cargarCatalogoYGeneros(busqueda, e.target.value);
+                const nuevoGenero = e.target.value;
+                setGeneroSeleccionado(nuevoGenero);
+                cargarLibros(busqueda, nuevoGenero, Boolean(nuevoGenero), generos);
               }}
             >
               <option value="">Todos los géneros</option>
@@ -226,20 +293,40 @@ export default function Catalogo() {
                 </option>
               ))}
             </select>
-            <button
-              type="submit"
-              className="btn btn-sm"
-              style={{ backgroundColor: "#E85D4A", borderColor: "#E85D4A", color: "#F2F0EA" }}
-            >
+            <button type="submit" className="btn btn-sm btn-murcielago">
               Buscar
             </button>
+            {hayFiltrosActivos && (
+              <button
+                type="button"
+                className="btn btn-sm btn-murcielago-ghost"
+                onClick={handleLimpiarFiltros}
+              >
+                Limpiar
+              </button>
+            )}
           </form>
         </div>
 
         {cargando ? (
-          <p className="small mb-0" style={{ color: "#8C8C8C" }}>Cargando libros...</p>
+          <p className="small mb-0" style={{ color: "#8C8C8C" }}>
+            Cargando libros...
+          </p>
         ) : librosPaginados.length === 0 ? (
-          <p className="small mb-0" style={{ color: "#8C8C8C" }}>No se encontraron libros.</p>
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            <p className="small mb-0" style={{ color: "#8C8C8C" }}>
+              No se encontraron libros con los filtros actuales.
+            </p>
+            {hayFiltrosActivos && (
+              <button
+                type="button"
+                className="btn btn-sm btn-murcielago-ghost"
+                onClick={handleLimpiarFiltros}
+              >
+                Ver todos
+              </button>
+            )}
+          </div>
         ) : (
           <>
             <div className="row g-3">

@@ -1,4 +1,4 @@
-// backend/routes/lista_deseados.js
+// routes/lista_deseados.js
 const express = require("express");
 const router = express.Router();
 const db = require("../src/db");

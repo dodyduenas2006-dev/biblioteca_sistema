@@ -1,13 +1,14 @@
 // frontend/src/pages/Login.jsx
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { BookOpen, Mail, Lock } from "lucide-react";
+import { BookOpen, Mail, Lock, Eye, EyeOff, Sparkles } from "lucide-react";
 import api from "../api/axios";
 
 export default function Login() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [mostrarPassword, setMostrarPassword] = useState(false);
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
 
@@ -17,29 +18,14 @@ export default function Login() {
     setCargando(true);
 
     try {
-      const { data } = await api.get("/usuarios");
-      const listaUsuarios = Array.isArray(data)
-        ? data
-        : data.usuarios || data.data || [];
-
-      const entrada = email.trim().toLowerCase();
-
-      const usuarioEncontrado = listaUsuarios.find((u) => {
-        const correo = (u.EMAIL_USU || "").toString().toLowerCase();
-        const user = (u.USERNAME_USU || "").toString().toLowerCase();
-        return correo === entrada || user === entrada;
+      const { data } = await api.post("/usuarios/login", {
+        identificador: email.trim(),
+        password,
       });
 
-      if (!usuarioEncontrado) {
-        setError(
-          "No se encontró un usuario con ese correo o nombre de usuario.",
-        );
-        setCargando(false);
-        return;
-      }
-
-      if (Number(usuarioEncontrado.ESTADO_USU) === 0) {
-        setError("Este usuario está inactivo.");
+      const usuarioAutenticado = data?.usuario;
+      if (!usuarioAutenticado || !usuarioAutenticado.CODIGO_USU) {
+        setError("Respuesta inválida del servidor al iniciar sesión.");
         setCargando(false);
         return;
       }
@@ -47,7 +33,7 @@ export default function Login() {
       localStorage.removeItem("modo_murcielago");
       localStorage.setItem(
         "usuario_murcielago",
-        JSON.stringify(usuarioEncontrado),
+        JSON.stringify(usuarioAutenticado)
       );
       window.dispatchEvent(new Event("sesion-actualizada"));
 
@@ -56,7 +42,7 @@ export default function Login() {
       const mensaje =
         err.response?.data?.error ||
         err.response?.data?.message ||
-        "No se pudo conectar con el servidor (/api/usuarios).";
+        "Correo, usuario o contraseña incorrectos.";
       setError(mensaje);
     } finally {
       setCargando(false);
@@ -93,8 +79,12 @@ export default function Login() {
               borderRight: "1px solid #2E2E2E",
             }}
           >
-            {/* Colocar imagenes */}
-            <div className="d-flex align-items-end justify-content-center gap-3 my-3">
+            <div className="d-flex align-items-center gap-2 small" style={{ color: "#8C8C8C" }}>
+              <Sparkles size={15} style={{ color: "#E85D4A" }} />
+              <span>Recomendación inteligente por segmentación</span>
+            </div>
+
+            <div className="d-flex align-items-end justify-content-center gap-3 my-4">
               <div
                 className="d-flex flex-column align-items-center justify-content-center text-center p-3"
                 style={{
@@ -106,11 +96,7 @@ export default function Login() {
                   color: "#8C8C8C",
                 }}
               >
-                <BookOpen
-                  size={28}
-                  style={{ color: "#E85D4A" }}
-                  className="mb-2"
-                />
+                <BookOpen size={28} style={{ color: "#E85D4A" }} className="mb-2" />
                 <span style={{ fontSize: "0.75rem" }}>Portada 01</span>
               </div>
 
@@ -125,16 +111,12 @@ export default function Login() {
                   color: "#8C8C8C",
                 }}
               >
-                <BookOpen
-                  size={22}
-                  style={{ color: "#8C8C8C" }}
-                  className="mb-2"
-                />
+                <BookOpen size={22} style={{ color: "#8C8C8C" }} className="mb-2" />
                 <span style={{ fontSize: "0.72rem" }}>Portada 02</span>
               </div>
             </div>
 
-            <div className="mt-4">
+            <div>
               <h2
                 className="fw-bold mb-1"
                 style={{
@@ -160,8 +142,7 @@ export default function Login() {
                 EN LA ÚLTIMA PÁGINA.
               </h2>
               <p className="mb-0 small" style={{ color: "#8C8C8C" }}>
-                Encuentra, compra y descubre recomendaciones de libros hechas a
-                tu medida.
+                Encuentra, compra y descubre recomendaciones de libros hechas a tu medida.
               </p>
             </div>
           </div>
@@ -184,7 +165,7 @@ export default function Login() {
                   Qué bueno verte de nuevo.
                 </h1>
                 <p className="small mb-0" style={{ color: "#8C8C8C" }}>
-                  ¿Algo interesante para leer hoy?
+                  Ingresa tus credenciales para acceder a tu perfil lector.
                 </p>
               </div>
 
@@ -192,7 +173,7 @@ export default function Login() {
                 <div
                   className="alert py-2 px-3 small mb-3"
                   style={{
-                    backgroundColor: "rgba(232, 93, 74, 0.15)",
+                    backgroundColor: "rgba(232, 93, 74, 0.16)",
                     border: "1px solid #E85D4A",
                     color: "#F2F0EA",
                   }}
@@ -227,15 +208,11 @@ export default function Login() {
                     </span>
                     <input
                       type="text"
-                      className="form-control shadow-none"
-                      style={{
-                        backgroundColor: "#242424",
-                        borderColor: "#363636",
-                        color: "#F2F0EA",
-                      }}
-                      placeholder="nombre@correo.com"
+                      className="form-control dark-input shadow-none"
+                      placeholder="nombre@correo.com o usuario"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
+                      autoComplete="username"
                       required
                     />
                   </div>
@@ -264,32 +241,31 @@ export default function Login() {
                       <Lock size={16} />
                     </span>
                     <input
-                      type="password"
-                      className="form-control shadow-none"
-                      style={{
-                        backgroundColor: "#242424",
-                        borderColor: "#363636",
-                        color: "#F2F0EA",
-                      }}
+                      type={mostrarPassword ? "text" : "password"}
+                      className="form-control dark-input shadow-none"
                       placeholder="••••••••••••"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="current-password"
                       required
                     />
+                    <button
+                      type="button"
+                      className="btn btn-murcielago-ghost d-flex align-items-center justify-content-center px-3"
+                      onClick={() => setMostrarPassword((prev) => !prev)}
+                      aria-label={mostrarPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                    >
+                      {mostrarPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
                   </div>
                 </div>
 
                 <button
                   type="submit"
-                  className="btn w-100 fw-semibold py-2"
-                  style={{
-                    backgroundColor: "#E85D4A",
-                    borderColor: "#E85D4A",
-                    color: "#F2F0EA",
-                  }}
+                  className="btn btn-murcielago w-100 fw-semibold py-2"
                   disabled={cargando}
                 >
-                  {cargando ? "Ingresando..." : "Iniciar sesión"}
+                  {cargando ? "Verificando..." : "Iniciar sesión"}
                 </button>
               </form>
 
@@ -316,21 +292,13 @@ export default function Login() {
 
               <button
                 type="button"
-                className="btn w-100 py-2 small fw-medium"
-                style={{
-                  backgroundColor: "#242424",
-                  borderColor: "#363636",
-                  color: "#F2F0EA",
-                }}
+                className="btn btn-murcielago-ghost w-100 py-2 small fw-medium"
                 onClick={entrarComoInvitado}
               >
                 Explorar catálogo de Murciélago
               </button>
 
-              <div
-                className="text-center mt-4 small"
-                style={{ color: "#8C8C8C" }}
-              >
+              <div className="text-center mt-4 small" style={{ color: "#8C8C8C" }}>
                 ¿Todavía no tienes cuenta?{" "}
                 <Link
                   to="/usuarios"

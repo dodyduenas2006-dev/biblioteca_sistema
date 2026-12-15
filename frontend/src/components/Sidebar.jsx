@@ -178,17 +178,11 @@ export default function Sidebar() {
                   <li className="nav-item" key={to}>
                     <NavLink
                       to={to}
-                      className="nav-link d-flex align-items-center gap-2 px-3 py-2 text-decoration-none"
-                      style={({ isActive }) => ({
-                        borderRadius: "8px",
-                        backgroundColor: isActive
-                          ? "rgba(232, 93, 74, 0.16)"
-                          : "transparent",
-                        color: isActive ? "#E85D4A" : "#8C8C8C",
-                        fontWeight: isActive ? 600 : 500,
-                        fontSize: "0.9rem",
-                        transition: "all 0.15s ease",
-                      })}
+                      className={({ isActive }) =>
+                        `nav-link d-flex align-items-center gap-2 px-3 py-2 text-decoration-none sidebar-link-item ${
+                          isActive ? "active-nav" : ""
+                        }`
+                      }
                     >
                       <Icon size={17} />
                       <span className="text-truncate">{label}</span>
@@ -211,7 +205,7 @@ export default function Sidebar() {
         <div className="text-truncate" style={{ color: "#F2F0EA" }}>
           {sesion.nombre}
         </div>
-        <div className="mt-1">Perfil: {sesion.rol} · Sin token</div>
+        <div className="mt-1">Perfil: {sesion.rol}</div>
       </div>
     </aside>
   );

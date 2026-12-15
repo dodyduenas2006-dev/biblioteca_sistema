@@ -1,5 +1,4 @@
-Estructura de los archivos
-
+Estructura de los archivos:
 biblioteca_sistema/
 ├── backend/
 │   ├── node_modules/
@@ -55,6 +54,9 @@ biblioteca_sistema/
 │   │   │   ├── Pedidos.jsx
 │   │   │   └── Usuarios.jsx
 │   │   │
+│   │   ├── pages/
+│   │   │   └── carrito.js
+│   │   │
 │   │   ├── App.css
 │   │   ├── App.jsx
 │   │   ├── index.css
@@ -69,6 +71,15 @@ biblioteca_sistema/
 │   └── vite.config.js
 │
 ├── mineria_datos/
+│   ├── __pycache__/
+│   │   ├── asociacion.cpython-312.pyc
+│   │   ├── clasificacion.cpython-312.pyc
+│   │   ├── clustering.cpython-312.pyc
+│   │   ├── datos.cpython-312.pyc
+│   │   └── demo.cpython-312.pyc
+│   │
+│   ├── .venv/
+│   │
 │   ├── notebooks/
 │   │   └── prueba_mineria.ipynb
 │   ├── reportes/

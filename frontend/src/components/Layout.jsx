@@ -1,32 +1,35 @@
 // frontend/src/components/Layout.jsx
 import { useEffect, useState } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
-import { LogOut, LogIn } from "lucide-react";
+import { LogOut, LogIn, ShoppingBag } from "lucide-react";
 import Sidebar from "./Sidebar";
-
-function obtenerUsuarioActivo() {
-  if (localStorage.getItem("modo_murcielago") === "invitado") return null;
-  const raw = localStorage.getItem("usuario_murcielago");
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
+import {
+  obtenerUsuarioActual,
+  obtenerCantidadCarritoUsuario,
+} from "../utils/carrito";
 
 export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [usuario, setUsuario] = useState(obtenerUsuarioActivo);
+  const [usuario, setUsuario] = useState(() => obtenerUsuarioActual());
+  const [cantidadCarrito, setCantidadCarrito] = useState(() =>
+    obtenerCantidadCarritoUsuario()
+  );
 
   useEffect(() => {
-    const sync = () => setUsuario(obtenerUsuarioActivo());
+    const sync = () => {
+      setUsuario(obtenerUsuarioActual());
+      setCantidadCarrito(obtenerCantidadCarritoUsuario());
+    };
+
     sync();
     window.addEventListener("sesion-actualizada", sync);
+    window.addEventListener("carrito-actualizado", sync);
     window.addEventListener("storage", sync);
+
     return () => {
       window.removeEventListener("sesion-actualizada", sync);
+      window.removeEventListener("carrito-actualizado", sync);
       window.removeEventListener("storage", sync);
     };
   }, [location.pathname]);
@@ -35,6 +38,7 @@ export default function Layout() {
     localStorage.removeItem("usuario_murcielago");
     localStorage.removeItem("modo_murcielago");
     window.dispatchEvent(new Event("sesion-actualizada"));
+    window.dispatchEvent(new Event("carrito-actualizado"));
     navigate("/login", { replace: true });
   };
 
@@ -83,42 +87,58 @@ export default function Layout() {
               </span>
             </div>
 
-            {usuario ? (
-              <div className="d-flex align-items-center gap-2">
-                <span className="small" style={{ color: "#8C8C8C" }}>
-                  {nombreUsuario}
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-sm d-flex align-items-center gap-1 flex-shrink-0"
-                  style={{
-                    backgroundColor: "#2E2E2E",
-                    borderColor: "#444444",
-                    color: "#F2F0EA",
-                    borderRadius: "8px",
-                  }}
-                  onClick={handleCerrarSesion}
-                >
-                  <LogOut size={15} />
-                  <span>Salir</span>
-                </button>
-              </div>
-            ) : (
+            <div className="d-flex align-items-center gap-2">
               <button
                 type="button"
-                className="btn btn-sm d-flex align-items-center gap-1 flex-shrink-0"
-                style={{
-                  backgroundColor: "#E85D4A",
-                  borderColor: "#E85D4A",
-                  color: "#F2F0EA",
-                  borderRadius: "8px",
-                }}
-                onClick={() => navigate("/login")}
+                className="btn btn-sm btn-murcielago-ghost d-flex align-items-center gap-1 flex-shrink-0"
+                onClick={() => navigate("/pedidos")}
+                title="Ir a pedidos y carrito"
               >
-                <LogIn size={15} />
-                <span>Login</span>
+                <ShoppingBag size={15} />
+                <span>Carrito</span>
+                {cantidadCarrito > 0 && (
+                  <span
+                    className="badge ms-1"
+                    style={{ backgroundColor: "#E85D4A", color: "#F2F0EA" }}
+                  >
+                    {cantidadCarrito}
+                  </span>
+                )}
               </button>
-            )}
+
+              {usuario ? (
+                <>
+                  <span
+                    className="small d-none d-lg-inline px-2 py-1"
+                    style={{
+                      color: "#C8C5BC",
+                      backgroundColor: "#1C1C1C",
+                      borderRadius: "8px",
+                      border: "1px solid #303030",
+                    }}
+                  >
+                    {nombreUsuario}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-murcielago-ghost d-flex align-items-center gap-1 flex-shrink-0"
+                    onClick={handleCerrarSesion}
+                  >
+                    <LogOut size={15} />
+                    <span>Salir</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-murcielago d-flex align-items-center gap-1 flex-shrink-0"
+                  onClick={() => navigate("/login")}
+                >
+                  <LogIn size={15} />
+                  <span>Login</span>
+                </button>
+              )}
+            </div>
           </header>
 
           <main className="flex-grow-1 min-w-0">

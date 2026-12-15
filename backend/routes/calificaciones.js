@@ -3,11 +3,11 @@ const express = require("express");
 const router = express.Router();
 const db = require("../src/db");
 
-// Validar identificadores
+// Validar identificadores enteros positivos
 const idValido = (id) => {
   return (
     (typeof id === "number" || typeof id === "string") &&
-    /^\d+$/.test(String(id)) &&
+    /^\d+$/.test(String(id).trim()) &&
     Number.isSafeInteger(Number(id)) &&
     Number(id) > 0 &&
     Number(id) <= 2147483647
@@ -18,18 +18,34 @@ const idValido = (id) => {
 const puntuacionValida = (puntuacion) => {
   return (
     (typeof puntuacion === "number" || typeof puntuacion === "string") &&
-    /^[1-5]$/.test(String(puntuacion))
+    /^[1-5]$/.test(String(puntuacion).trim())
   );
 };
 
-// GET - LISTAR TODAS LAS CALIFICACIONES
-// Permite filtrar por libro y/o usuario
+const BASE_SELECT_CALIFICACIONES = `
+  SELECT
+    c.*,
+    u.NOMBRE_USU,
+    u.APELLIDO_USU,
+    u.USERNAME_USU,
+    l.TITULO_LIB
+  FROM calificaciones c
+  INNER JOIN usuarios u
+    ON c.FK_CODIGO_USU = u.CODIGO_USU
+  INNER JOIN libros l
+    ON c.FK_CODIGO_LIB = l.CODIGO_LIB
+  WHERE 1 = 1
+`;
+
+// GET - LISTAR CALIFICACIONES
+// Permite filtrar por libro (?libro= o ?FK_CODIGO_LIB=) y/o usuario (?usuario=)
 router.get("/", async (req, res) => {
-  const { libro, usuario } = req.query;
+  const libroParam = req.query.libro ?? req.query.FK_CODIGO_LIB;
+  const usuarioParam = req.query.usuario ?? req.query.FK_CODIGO_USU;
 
   if (
-    (libro !== undefined && !idValido(libro)) ||
-    (usuario !== undefined && !idValido(usuario))
+    (libroParam !== undefined && !idValido(libroParam)) ||
+    (usuarioParam !== undefined && !idValido(usuarioParam))
   ) {
     return res.status(400).json({
       error: "Los identificadores deben ser enteros positivos",
@@ -37,35 +53,22 @@ router.get("/", async (req, res) => {
   }
 
   try {
-    let query = `
-      SELECT c.*, u.USERNAME_USU, l.TITULO_LIB
-      FROM calificaciones c
-      INNER JOIN usuarios u
-        ON c.FK_CODIGO_USU = u.CODIGO_USU
-      INNER JOIN libros l
-        ON c.FK_CODIGO_LIB = l.CODIGO_LIB
-      WHERE 1 = 1
-    `;
-
+    let query = BASE_SELECT_CALIFICACIONES;
     const values = [];
 
-    if (libro !== undefined) {
+    if (libroParam !== undefined) {
       query += " AND c.FK_CODIGO_LIB = ?";
-      values.push(Number(libro));
+      values.push(Number(libroParam));
     }
 
-    if (usuario !== undefined) {
+    if (usuarioParam !== undefined) {
       query += " AND c.FK_CODIGO_USU = ?";
-      values.push(Number(usuario));
+      values.push(Number(usuarioParam));
     }
 
-    query += `
-      ORDER BY c.FECHA_CALIFICACION DESC,
-               c.CODIGO_CAL DESC
-    `;
+    query += " ORDER BY c.CODIGO_CAL DESC";
 
     const [results] = await db.query(query, values);
-
     res.json(results);
   } catch (err) {
     console.error("Error al obtener las calificaciones:", err);
@@ -75,7 +78,7 @@ router.get("/", async (req, res) => {
   }
 });
 
-// GET - OBTENER CALIFICACIONES DE UN LIBRO
+// GET - OBTENER CALIFICACIONES DE UN LIBRO ESPECÍFICO
 router.get("/libro/:idLibro", async (req, res) => {
   const { idLibro } = req.params;
 
@@ -87,15 +90,9 @@ router.get("/libro/:idLibro", async (req, res) => {
 
   try {
     const [results] = await db.query(
-      `SELECT c.*, u.USERNAME_USU, l.TITULO_LIB
-       FROM calificaciones c
-       INNER JOIN usuarios u
-         ON c.FK_CODIGO_USU = u.CODIGO_USU
-       INNER JOIN libros l
-         ON c.FK_CODIGO_LIB = l.CODIGO_LIB
-       WHERE c.FK_CODIGO_LIB = ?
-       ORDER BY c.FECHA_CALIFICACION DESC,
-                c.CODIGO_CAL DESC`,
+      `${BASE_SELECT_CALIFICACIONES}
+       AND c.FK_CODIGO_LIB = ?
+       ORDER BY c.CODIGO_CAL DESC`,
       [Number(idLibro)]
     );
 
@@ -108,7 +105,7 @@ router.get("/libro/:idLibro", async (req, res) => {
   }
 });
 
-// POST - REGISTRAR UNA CALIFICACIÓN
+// POST - REGISTRAR (O ACTUALIZAR SI YA EXISTE PAR USUARIO-LIBRO) UNA CALIFICACIÓN
 router.post("/", async (req, res) => {
   const {
     FK_CODIGO_USU,
@@ -139,27 +136,52 @@ router.post("/", async (req, res) => {
     });
   }
 
+  const idUsu = Number(FK_CODIGO_USU);
+  const idLib = Number(FK_CODIGO_LIB);
+  const puntos = Number(PUNTUACION_CAL);
+  const resenaLimpia = RESENA_CAL?.trim() || null;
+
   try {
+    const [existente] = await db.query(
+      `SELECT CODIGO_CAL
+       FROM calificaciones
+       WHERE FK_CODIGO_USU = ? AND FK_CODIGO_LIB = ?
+       LIMIT 1`,
+      [idUsu, idLib]
+    );
+
+    if (existente.length > 0) {
+      const codigoCal = existente[0].CODIGO_CAL;
+      await db.query(
+        `UPDATE calificaciones
+         SET PUNTUACION_CAL = ?, RESENA_CAL = ?
+         WHERE CODIGO_CAL = ?`,
+        [puntos, resenaLimpia, codigoCal]
+      );
+
+      return res.status(200).json({
+        message: "Calificación actualizada exitosamente",
+        id: codigoCal,
+        actualizada: true,
+      });
+    }
+
     const [results] = await db.query(
       `INSERT INTO calificaciones
         (FK_CODIGO_USU, FK_CODIGO_LIB, PUNTUACION_CAL, RESENA_CAL)
        VALUES (?, ?, ?, ?)`,
-      [
-        Number(FK_CODIGO_USU),
-        Number(FK_CODIGO_LIB),
-        Number(PUNTUACION_CAL),
-        RESENA_CAL?.trim() || null,
-      ]
+      [idUsu, idLib, puntos, resenaLimpia]
     );
 
-    res.status(201).json({
+    return res.status(201).json({
       message: "Calificación registrada exitosamente",
       id: results.insertId,
     });
   } catch (err) {
     if (err.code === "ER_DUP_ENTRY") {
       return res.status(409).json({
-        error: "El usuario ya calificó este libro. Utilice PUT para actualizar su calificación",
+        error:
+          "El usuario ya calificó este libro. Utilice PUT para actualizar su calificación",
       });
     }
 
@@ -170,13 +192,13 @@ router.post("/", async (req, res) => {
     }
 
     console.error("Error al registrar la calificación:", err);
-    res.status(500).json({
+    return res.status(500).json({
       error: "Error al registrar la calificación",
     });
   }
 });
 
-// PUT - ACTUALIZAR UNA CALIFICACIÓN
+// PUT - ACTUALIZAR UNA CALIFICACIÓN POR ID
 router.put("/:id", async (req, res) => {
   const { id } = req.params;
   const { PUNTUACION_CAL, RESENA_CAL } = req.body || {};
@@ -211,7 +233,6 @@ router.put("/:id", async (req, res) => {
 
     const values = [Number(PUNTUACION_CAL)];
 
-    // Si no se envía una reseña, se conserva la anterior
     if (RESENA_CAL !== undefined) {
       query += ", RESENA_CAL = ?";
       values.push(RESENA_CAL?.trim() || null);

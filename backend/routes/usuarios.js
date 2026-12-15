@@ -4,6 +4,63 @@ const router = express.Router();
 const db = require("../src/db");
 const bcrypt = require("bcrypt");
 
+// POST - INICIAR SESIÓN (valida correo/usuario, estado activo y contraseña con bcrypt)
+router.post("/login", async (req, res) => {
+  const { identificador, email, usuario, password } = req.body || {};
+  const loginInput = String(identificador || email || usuario || "").trim().toLowerCase();
+
+  if (!loginInput || !password) {
+    return res.status(400).json({
+      error: "Debes ingresar tu correo o nombre de usuario y tu contraseña.",
+    });
+  }
+
+  try {
+    const [rows] = await db.query(
+      `SELECT CODIGO_USU, NOMBRE_USU, APELLIDO_USU, USERNAME_USU, EMAIL_USU,
+              PASSWORD_USU, ROL_USU, ESTADO_USU, FECHA_REGISTRO
+       FROM usuarios
+       WHERE LOWER(EMAIL_USU) = ? OR LOWER(USERNAME_USU) = ?
+       LIMIT 1`,
+      [loginInput, loginInput]
+    );
+
+    if (rows.length === 0) {
+      return res.status(401).json({
+        error: "Correo, usuario o contraseña incorrectos.",
+      });
+    }
+
+    const user = rows[0];
+
+    if (Number(user.ESTADO_USU) !== 1) {
+      return res.status(403).json({
+        error: "Este usuario se encuentra inactivo. Contacta al administrador.",
+      });
+    }
+
+    const passwordValida = await bcrypt.compare(String(password), String(user.PASSWORD_USU || ""));
+    if (!passwordValida) {
+      return res.status(401).json({
+        error: "Correo, usuario o contraseña incorrectos.",
+      });
+    }
+
+    // Nunca devolver PASSWORD_USU al frontend
+    const { PASSWORD_USU, ...usuarioSeguro } = user;
+
+    return res.status(200).json({
+      message: "Inicio de sesión exitoso",
+      usuario: usuarioSeguro,
+    });
+  } catch (err) {
+    console.error("Error en POST /api/usuarios/login:", err);
+    return res.status(500).json({
+      error: "Error interno al verificar las credenciales.",
+    });
+  }
+});
+
 // GET - LISTAR TODOS LOS USUARIOS (sin devolver PASSWORD_USU)
 router.get("/", async (req, res) => {
   try {
@@ -61,7 +118,7 @@ router.post("/", async (req, res) => {
   }
 
   try {
-    const hashedPassword = await bcrypt.hash(PASSWORD_USU, 10);
+    const hashedPassword = await bcrypt.hash(String(PASSWORD_USU), 10);
 
     const query = `
       INSERT INTO usuarios
@@ -73,7 +130,7 @@ router.post("/", async (req, res) => {
       NOMBRE_USU.trim(),
       APELLIDO_USU.trim(),
       USERNAME_USU.trim(),
-      EMAIL_USU.trim(),
+      EMAIL_USU.trim().toLowerCase(),
       hashedPassword,
       ROL_USU || "Lector",
       ESTADO_USU !== undefined ? Number(ESTADO_USU) : 1,
@@ -119,8 +176,8 @@ router.put("/:id", async (req, res) => {
     let query;
     let values;
 
-    if (PASSWORD_USU && PASSWORD_USU.trim() !== "") {
-      const hashedPassword = await bcrypt.hash(PASSWORD_USU, 10);
+    if (PASSWORD_USU && String(PASSWORD_USU).trim() !== "") {
+      const hashedPassword = await bcrypt.hash(String(PASSWORD_USU), 10);
       query = `
         UPDATE usuarios
         SET NOMBRE_USU = ?, APELLIDO_USU = ?, USERNAME_USU = ?, EMAIL_USU = ?,
@@ -131,7 +188,7 @@ router.put("/:id", async (req, res) => {
         NOMBRE_USU.trim(),
         APELLIDO_USU.trim(),
         USERNAME_USU.trim(),
-        EMAIL_USU.trim(),
+        EMAIL_USU.trim().toLowerCase(),
         hashedPassword,
         ROL_USU || "Lector",
         ESTADO_USU !== undefined ? Number(ESTADO_USU) : 1,
@@ -148,7 +205,7 @@ router.put("/:id", async (req, res) => {
         NOMBRE_USU.trim(),
         APELLIDO_USU.trim(),
         USERNAME_USU.trim(),
-        EMAIL_USU.trim(),
+        EMAIL_USU.trim().toLowerCase(),
         ROL_USU || "Lector",
         ESTADO_USU !== undefined ? Number(ESTADO_USU) : 1,
         id,

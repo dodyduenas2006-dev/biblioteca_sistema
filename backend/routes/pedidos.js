@@ -3,315 +3,313 @@ const express = require("express");
 const router = express.Router();
 const db = require("../src/db");
 
-const ESTADOS_VALIDOS = [
-  "Pendiente",
-  "Pagado",
-  "Enviado",
-  "Entregado",
-  "Cancelado",
-];
-
-// GET - LISTAR PEDIDOS (con filtro opcional ?usuario= y ?estado=)
+// GET - LISTAR PEDIDOS (opcionalmente filtrados por ?usuario=ID)
 router.get("/", async (req, res) => {
-  const { usuario, estado } = req.query;
+  const usuarioId = req.query.usuario || req.query.FK_CODIGO_USU;
 
   try {
-    let query = `
-      SELECT 
-        p.CODIGO_PED,
-        p.FECHA_PED,
-        p.ESTADO_PED,
-        p.DIRECCION_ENVIO,
-        p.TOTAL_PED,
-        p.FK_CODIGO_USU,
-        u.USERNAME_USU,
-        u.NOMBRE_USU,
-        u.APELLIDO_USU,
-        COUNT(dp.CODIGO_DP) AS TOTAL_ITEMS
+    let sql = `
+      SELECT p.*, u.NOMBRE_USU, u.APELLIDO_USU, u.USERNAME_USU, u.EMAIL_USU
       FROM pedidos p
-      INNER JOIN usuarios u ON p.FK_CODIGO_USU = u.CODIGO_USU
-      LEFT JOIN detalle_pedido dp ON p.CODIGO_PED = dp.FK_CODIGO_PED
+      LEFT JOIN usuarios u ON p.FK_CODIGO_USU = u.CODIGO_USU
       WHERE 1 = 1
     `;
-
     const params = [];
 
-    if (usuario) {
-      query += " AND p.FK_CODIGO_USU = ?";
-      params.push(usuario);
+    if (usuarioId !== undefined && String(usuarioId).trim() !== "") {
+      const idNum = Number(usuarioId);
+      if (!Number.isInteger(idNum) || idNum <= 0) {
+        return res.status(400).json({
+          error: "El usuario indicado no es válido.",
+        });
+      }
+      sql += " AND p.FK_CODIGO_USU = ?";
+      params.push(idNum);
     }
 
-    if (estado) {
-      query += " AND p.ESTADO_PED = ?";
-      params.push(estado);
-    }
+    sql += " ORDER BY p.CODIGO_PED DESC";
 
-    query += `
-      GROUP BY p.CODIGO_PED
-      ORDER BY p.FECHA_PED DESC, p.CODIGO_PED DESC
-    `;
-
-    const [results] = await db.query(query, params);
-    res.json(results);
+    const [rows] = await db.query(sql, params);
+    return res.json(rows);
   } catch (err) {
-    console.error("Error al obtener los pedidos:", err);
-    res.status(500).json({ error: "Error al obtener los pedidos" });
+    console.error("Error al obtener pedidos:", err);
+    return res.status(500).json({
+      error: "No se pudieron cargar los pedidos en este momento.",
+    });
   }
 });
 
-// GET - OBTENER UN PEDIDO POR ID CON SU DETALLE DE ÍTEMS
+// GET - OBTENER UN PEDIDO POR ID CON SUS DETALLES
 router.get("/:id", async (req, res) => {
-  const { id } = req.params;
+  const idNum = Number(req.params.id);
+  if (!Number.isInteger(idNum) || idNum <= 0) {
+    return res.status(400).json({
+      error: "El código de pedido no es válido.",
+    });
+  }
 
   try {
     const [pedidos] = await db.query(
-      `SELECT 
-         p.CODIGO_PED,
-         p.FECHA_PED,
-         p.ESTADO_PED,
-         p.DIRECCION_ENVIO,
-         p.TOTAL_PED,
-         p.FK_CODIGO_USU,
-         u.USERNAME_USU,
-         u.NOMBRE_USU,
-         u.APELLIDO_USU
+      `SELECT p.*, u.NOMBRE_USU, u.APELLIDO_USU, u.USERNAME_USU, u.EMAIL_USU
        FROM pedidos p
-       INNER JOIN usuarios u ON p.FK_CODIGO_USU = u.CODIGO_USU
+       LEFT JOIN usuarios u ON p.FK_CODIGO_USU = u.CODIGO_USU
        WHERE p.CODIGO_PED = ?`,
-      [id],
+      [idNum]
     );
 
     if (pedidos.length === 0) {
-      return res.status(404).json({ error: "Pedido no encontrado" });
+      return res.status(404).json({
+        error: "No se encontró el pedido solicitado.",
+      });
     }
 
-    const [items] = await db.query(
-      `SELECT 
-         dp.CODIGO_DP,
-         dp.CANTIDAD_DP,
-         dp.PRECIO_UNITARIO,
-         dp.SUBTOTAL_DP,
-         dp.FK_CODIGO_LIB,
-         l.TITULO_LIB,
-         l.ISBN_LIB,
-         l.PORTADA_URL
+    const [detalles] = await db.query(
+      `SELECT dp.*, l.TITULO_LIB, l.PORTADA_URL
        FROM detalle_pedido dp
-       INNER JOIN libros l ON dp.FK_CODIGO_LIB = l.CODIGO_LIB
-       WHERE dp.FK_CODIGO_PED = ?`,
-      [id],
+       LEFT JOIN libros l ON dp.FK_CODIGO_LIB = l.CODIGO_LIB
+       WHERE dp.FK_CODIGO_PED = ?
+       ORDER BY dp.CODIGO_DP ASC`,
+      [idNum]
     );
 
-    res.json({
+    return res.json({
       ...pedidos[0],
-      items,
+      detalles,
     });
   } catch (err) {
     console.error("Error al obtener el detalle del pedido:", err);
-    res.status(500).json({ error: "Error al obtener el detalle del pedido" });
+    return res.status(500).json({
+      error: "No se pudo cargar el detalle del pedido.",
+    });
   }
 });
 
-// POST - REGISTRAR PEDIDO COMPLETO (transacción con detalle_pedido y descuento de STOCK_LIB)
+// POST - CREAR PEDIDO (sin validar saldo ni dinero)
 router.post("/", async (req, res) => {
-  const { FK_CODIGO_USU, DIRECCION_ENVIO, ESTADO_PED, items } = req.body;
+  const body = req.body || {};
+  const idUsuario = Number(body.FK_CODIGO_USU ?? body.usuarioId ?? body.CODIGO_USU);
+  const direccion = String(
+    body.DIRECCION_ENVIO ?? body.DIRECCION_ENVIO_PED ?? body.direccion ?? ""
+  )
+    .trim()
+    .slice(0, 150);
+  const items = Array.isArray(body.items) ? body.items : [];
 
-  if (!FK_CODIGO_USU || !DIRECCION_ENVIO || DIRECCION_ENVIO.trim() === "") {
+  if (!Number.isInteger(idUsuario) || idUsuario <= 0) {
     return res.status(400).json({
-      error: "Los campos FK_CODIGO_USU y DIRECCION_ENVIO son obligatorios",
+      error: "Debes iniciar sesión para realizar una compra.",
     });
   }
 
-  if (!Array.isArray(items) || items.length === 0) {
+  if (!direccion) {
     return res.status(400).json({
-      error:
-        "Debe enviar al menos un ítem en 'items' [{ FK_CODIGO_LIB, CANTIDAD_DP }]",
+      error: "Por favor ingresa una dirección de envío.",
     });
   }
 
-  const estadoInicial = ESTADO_PED || "Pendiente";
-  if (!ESTADOS_VALIDOS.includes(estadoInicial)) {
+  if (items.length === 0) {
     return res.status(400).json({
-      error: `ESTADO_PED inválido. Valores permitidos: ${ESTADOS_VALIDOS.join(", ")}`,
+      error: "Tu carrito está vacío. Agrega al menos un libro antes de confirmar.",
+    });
+  }
+
+  const itemsLimpios = [];
+  for (const item of items) {
+    const idLibro = Number(item.FK_CODIGO_LIB ?? item.CODIGO_LIB ?? item.idLibro);
+    const cantidad = Number(item.CANTIDAD_DP ?? item.cantidad ?? 1);
+    const precioUnitario = Number(
+      item.PRECIO_UNITARIO ?? item.PRECIO_UNITARIO_DP ?? item.PRECIO_LIB ?? item.precio ?? 0
+    );
+
+    if (
+      !Number.isInteger(idLibro) ||
+      idLibro <= 0 ||
+      !Number.isFinite(cantidad) ||
+      cantidad <= 0
+    ) {
+      return res.status(400).json({
+        error: "Hay un libro con cantidad inválida en el carrito.",
+      });
+    }
+
+    itemsLimpios.push({
+      FK_CODIGO_LIB: idLibro,
+      CANTIDAD_DP: Math.floor(cantidad),
+      PRECIO_UNITARIO:
+        Number.isFinite(precioUnitario) && precioUnitario >= 0 ? precioUnitario : 0,
     });
   }
 
   const connection = await db.getConnection();
-
   try {
     await connection.beginTransaction();
 
-    // Verificar que el usuario exista
     const [usuarios] = await connection.query(
-      "SELECT CODIGO_USU FROM usuarios WHERE CODIGO_USU = ?",
-      [Number(FK_CODIGO_USU)],
+      "SELECT CODIGO_USU FROM usuarios WHERE CODIGO_USU = ? LIMIT 1",
+      [idUsuario]
     );
     if (usuarios.length === 0) {
       await connection.rollback();
-      return res
-        .status(404)
-        .json({ error: "El usuario (FK_CODIGO_USU) no existe" });
+      return res.status(400).json({
+        error: "No se encontró tu cuenta de usuario. Vuelve a iniciar sesión.",
+      });
     }
 
-    let totalPedido = 0;
-    const detallesPreparados = [];
-
-    for (const item of items) {
-      const idLibro = Number(item.FK_CODIGO_LIB);
-      const cantidad = Number(item.CANTIDAD_DP);
-
-      if (
-        !idLibro ||
-        isNaN(cantidad) ||
-        cantidad <= 0 ||
-        !Number.isInteger(cantidad)
-      ) {
-        await connection.rollback();
-        return res.status(400).json({
-          error:
-            "Cada ítem debe incluir FK_CODIGO_LIB válido y CANTIDAD_DP entero mayor a 0",
-        });
-      }
-
+    const detallesFinales = [];
+    for (const item of itemsLimpios) {
       const [libros] = await connection.query(
-        "SELECT CODIGO_LIB, TITULO_LIB, PRECIO_LIB, STOCK_LIB, ESTADO_LIB FROM libros WHERE CODIGO_LIB = ? FOR UPDATE",
-        [idLibro],
+        "SELECT CODIGO_LIB, TITULO_LIB, PRECIO_LIB, STOCK_LIB FROM libros WHERE CODIGO_LIB = ? LIMIT 1",
+        [item.FK_CODIGO_LIB]
       );
 
       if (libros.length === 0) {
         await connection.rollback();
-        return res
-          .status(404)
-          .json({ error: `El libro con ID ${idLibro} no existe` });
-      }
-
-      const libro = libros[0];
-      if (libro.STOCK_LIB < cantidad) {
-        await connection.rollback();
-        return res.status(409).json({
-          error: `Stock insuficiente para "${libro.TITULO_LIB}" (Disponible: ${libro.STOCK_LIB}, Solicitado:${cantidad})`,
+        return res.status(400).json({
+          error: "Uno de los libros de tu carrito ya no está disponible.",
         });
       }
 
-      const precioUnitario = Number(libro.PRECIO_LIB);
-      const subtotal = Number((precioUnitario * cantidad).toFixed(2));
-      totalPedido = Number((totalPedido + subtotal).toFixed(2));
+      const libroDb = libros[0];
+      const precioFinal =
+        item.PRECIO_UNITARIO > 0
+          ? item.PRECIO_UNITARIO
+          : Number(libroDb.PRECIO_LIB || 0);
+      const subtotalLinea = Number((item.CANTIDAD_DP * precioFinal).toFixed(2));
 
-      detallesPreparados.push({
-        FK_CODIGO_LIB: idLibro,
-        CANTIDAD_DP: cantidad,
-        PRECIO_UNITARIO: precioUnitario,
-        SUBTOTAL_DP: subtotal,
+      detallesFinales.push({
+        FK_CODIGO_LIB: item.FK_CODIGO_LIB,
+        CANTIDAD_DP: item.CANTIDAD_DP,
+        PRECIO_UNITARIO: precioFinal,
+        SUBTOTAL_DP: subtotalLinea,
+        STOCK_ACTUAL: Number(libroDb.STOCK_LIB ?? 0),
       });
     }
 
-    const [resultPedido] = await connection.query(
-      `INSERT INTO pedidos
-         (ESTADO_PED, DIRECCION_ENVIO, TOTAL_PED, FK_CODIGO_USU)
-       VALUES (?, ?, ?, ?)`,
-      [
-        estadoInicial,
-        DIRECCION_ENVIO.trim(),
-        totalPedido,
-        Number(FK_CODIGO_USU),
-      ],
+    const totalFinal = Number(
+      detallesFinales.reduce((acc, d) => acc + d.SUBTOTAL_DP, 0).toFixed(2)
     );
 
-    const pedidoId = resultPedido.insertId;
+    const [resPedido] = await connection.query(
+      `INSERT INTO pedidos
+        (FK_CODIGO_USU, TOTAL_PED, ESTADO_PED, DIRECCION_ENVIO)
+       VALUES (?, ?, 'Pendiente', ?)`,
+      [idUsuario, totalFinal, direccion]
+    );
 
-    for (const det of detallesPreparados) {
+    const codigoPedido = resPedido.insertId;
+
+    for (const det of detallesFinales) {
       await connection.query(
         `INSERT INTO detalle_pedido
-           (CANTIDAD_DP, PRECIO_UNITARIO, SUBTOTAL_DP, FK_CODIGO_PED, FK_CODIGO_LIB)
+          (FK_CODIGO_PED, FK_CODIGO_LIB, CANTIDAD_DP, PRECIO_UNITARIO, SUBTOTAL_DP)
          VALUES (?, ?, ?, ?, ?)`,
         [
+          codigoPedido,
+          det.FK_CODIGO_LIB,
           det.CANTIDAD_DP,
           det.PRECIO_UNITARIO,
           det.SUBTOTAL_DP,
-          pedidoId,
-          det.FK_CODIGO_LIB,
-        ],
+        ]
       );
 
+      const nuevoStock = Math.max(0, det.STOCK_ACTUAL - det.CANTIDAD_DP);
       await connection.query(
-        "UPDATE libros SET STOCK_LIB = STOCK_LIB - ? WHERE CODIGO_LIB = ?",
-        [det.CANTIDAD_DP, det.FK_CODIGO_LIB],
+        "UPDATE libros SET STOCK_LIB = ? WHERE CODIGO_LIB = ?",
+        [nuevoStock, det.FK_CODIGO_LIB]
       );
     }
 
     await connection.commit();
 
-    res.status(201).json({
-      message: "Pedido registrado exitosamente",
-      id: pedidoId,
-      TOTAL_PED: totalPedido,
+    return res.status(201).json({
+      message: "Compra realizada con éxito.",
+      id: codigoPedido,
+      TOTAL_PED: totalFinal,
     });
   } catch (err) {
     await connection.rollback();
     console.error("Error al registrar el pedido:", err);
-    res.status(500).json({ error: "Error al registrar el pedido" });
+    return res.status(500).json({
+      error: "Ocurrió un problema al procesar tu compra. Inténtalo de nuevo.",
+    });
   } finally {
     connection.release();
   }
 });
 
-// PATCH - ACTUALIZAR ESTADO DEL PEDIDO (si pasa a 'Cancelado', restaura stock)
-router.patch("/:id/estado", async (req, res) => {
-  const { id } = req.params;
-  const { ESTADO_PED } = req.body;
+// PUT - ACTUALIZAR ESTADO DE UN PEDIDO
+router.put("/:id", async (req, res) => {
+  const idNum = Number(req.params.id);
+  const estado = String(req.body?.ESTADO_PED ?? req.body?.estado ?? "").trim();
 
-  if (!ESTADO_PED || !ESTADOS_VALIDOS.includes(ESTADO_PED)) {
+  if (!Number.isInteger(idNum) || idNum <= 0) {
     return res.status(400).json({
-      error: `ESTADO_PED es obligatorio y debe ser uno de: ${ESTADOS_VALIDOS.join(", ")}`,
+      error: "El código de pedido no es válido.",
+    });
+  }
+
+  if (!estado) {
+    return res.status(400).json({
+      error: "Selecciona un estado para el pedido.",
+    });
+  }
+
+  try {
+    const [result] = await db.query(
+      "UPDATE pedidos SET ESTADO_PED = ? WHERE CODIGO_PED = ?",
+      [estado, idNum]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        error: "No se encontró el pedido indicado.",
+      });
+    }
+
+    return res.json({
+      message: "Estado del pedido actualizado.",
+      id: idNum,
+    });
+  } catch (err) {
+    console.error("Error al actualizar el pedido:", err);
+    return res.status(500).json({
+      error: "No se pudo actualizar el estado del pedido.",
+    });
+  }
+});
+
+// DELETE - ELIMINAR UN PEDIDO
+router.delete("/:id", async (req, res) => {
+  const idNum = Number(req.params.id);
+  if (!Number.isInteger(idNum) || idNum <= 0) {
+    return res.status(400).json({
+      error: "El código de pedido no es válido.",
     });
   }
 
   const connection = await db.getConnection();
-
   try {
     await connection.beginTransaction();
-
-    const [pedidos] = await connection.query(
-      "SELECT CODIGO_PED, ESTADO_PED FROM pedidos WHERE CODIGO_PED = ? FOR UPDATE",
-      [id],
-    );
-
-    if (pedidos.length === 0) {
-      await connection.rollback();
-      return res.status(404).json({ error: "Pedido no encontrado" });
-    }
-
-    const estadoAnterior = pedidos[0].ESTADO_PED;
-
-    await connection.query(
-      "UPDATE pedidos SET ESTADO_PED = ? WHERE CODIGO_PED = ?",
-      [ESTADO_PED, id],
-    );
-
-    // Si se cancela un pedido que antes no estaba cancelado, devolver stock
-    if (ESTADO_PED === "Cancelado" && estadoAnterior !== "Cancelado") {
-      const [detalles] = await connection.query(
-        "SELECT FK_CODIGO_LIB, CANTIDAD_DP FROM detalle_pedido WHERE FK_CODIGO_PED = ?",
-        [id],
-      );
-      for (const det of detalles) {
-        await connection.query(
-          "UPDATE libros SET STOCK_LIB = STOCK_LIB + ? WHERE CODIGO_LIB = ?",
-          [det.CANTIDAD_DP, det.FK_CODIGO_LIB],
-        );
-      }
-    }
-
+    await connection.query("DELETE FROM detalle_pedido WHERE FK_CODIGO_PED = ?", [idNum]);
+    const [result] = await connection.query("DELETE FROM pedidos WHERE CODIGO_PED = ?", [idNum]);
     await connection.commit();
 
-    res.status(200).json({
-      message: "Estado del pedido actualizado exitosamente",
-      id: Number(id),
-      ESTADO_PED,
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        error: "No se encontró el pedido indicado.",
+      });
+    }
+
+    return res.json({
+      message: "Pedido eliminado correctamente.",
+      id: idNum,
     });
   } catch (err) {
     await connection.rollback();
-    console.error("Error al actualizar el estado del pedido:", err);
-    res.status(500).json({ error: "Error al actualizar el estado del pedido" });
+    console.error("Error al eliminar el pedido:", err);
+    return res.status(500).json({
+      error: "No se pudo eliminar el pedido.",
+    });
   } finally {
     connection.release();
   }
